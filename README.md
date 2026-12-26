@@ -4,7 +4,7 @@
 
 Hambank Mini-Flow is a Persian-language investment demo for people who want to see how their risk preference splits an investment across three funds before placing a simulated order.
 
-**Project status.** The app displays a starter counter. It uses React, Vite, strict TypeScript, and Tailwind CSS. The entry point provides a TanStack Query client. Zustand and Zod are available for state management and validation. The investment flow below describes the acceptance criteria. All order data should stay in the browser.
+**Project status.** The app supports portfolio entry and review. Order submission is still pending. It uses React, Vite, strict TypeScript, and Tailwind CSS. The entry point provides a TanStack Query client. Zustand and Zod are available for state management and validation. The investment flow below describes the acceptance criteria. All order data should stay in the browser.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the **Local** URL that Vite prints. Select **Count is 0** and check that it changes to **Count is 1**. This confirms React is responding to input.
+Open the **Local** URL that Vite prints. Enter **۵۰۰۰۰۰۰** and select **جسور**. Check that the third fund shows **۶۰٪** and **۳۰٬۰۰۰٬۰۰۰ ریال**. Choose **ادامه و بررسی سبد** to review the portfolio.
 
 ## Verification
 
@@ -46,7 +46,7 @@ Zustand should store the amount and risk level. Changing either should recalcula
 
 ## Test overlapping requests
 
-The [existing tests](src/App.test.tsx) check the counter, query caching, and Zod validation with Zustand. Cover at least one of these cases with Vitest and React Testing Library.
+The [existing tests](src/App.test.tsx) check portfolio entry and review, query caching, and Zod validation with Zustand. Cover at least one of these cases with Vitest and React Testing Library.
 
 | Scenario | Expected result |
 | --- | --- |
