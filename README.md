@@ -4,7 +4,7 @@
 
 Hambank Mini-Flow is a Persian-language investment demo for people who want to see how their risk preference splits an investment across three funds before placing a simulated order.
 
-**Project status.** The initial commit (`f5aadb8`) runs the React and Vite starter. The investment flow below describes the acceptance criteria. All order data should stay in the browser.
+**Project status.** The app displays a starter counter. It uses React, Vite, strict TypeScript, and Tailwind CSS. The entry point provides a TanStack Query client. Zustand and Zod are available for state management and validation. The investment flow below describes the acceptance criteria. All order data should stay in the browser.
 
 ## Run locally
 
@@ -15,9 +15,15 @@ npm ci
 npm run dev
 ```
 
-Open the **Local** URL that Vite prints. On the initial revision, select **Count is 0** and check that it changes to **Count is 1**. This confirms React is responding to input.
+Open the **Local** URL that Vite prints. Select **Count is 0** and check that it changes to **Count is 1**. This confirms React is responding to input.
 
-Run `npm run lint` to check the source. Run `npm run build` to generate `dist/`, then `npm run preview` to serve that build locally.
+## Verification
+
+- `npm run lint` checks the JavaScript configuration and TypeScript source.
+- `npm run typecheck` runs the TypeScript compiler without emitting files.
+- `npm test` runs Vitest with jsdom, React Testing Library, and jest-dom matchers.
+- `npm run build` creates the production bundle in `dist/`.
+- `npm run preview` serves the production bundle locally after a build.
 
 ## Investment flow acceptance criteria
 
@@ -40,7 +46,7 @@ Zustand should store the amount and risk level. Changing either should recalcula
 
 ## Test overlapping requests
 
-The initial revision has no test script. Cover at least one of these cases with Vitest and React Testing Library.
+The [existing tests](src/App.test.tsx) check the counter, query caching, and Zod validation with Zustand. Cover at least one of these cases with Vitest and React Testing Library.
 
 | Scenario | Expected result |
 | --- | --- |
