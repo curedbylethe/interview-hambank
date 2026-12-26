@@ -5,6 +5,8 @@ import {
   createPortfolioStore, selectAmount, selectRisk, selectSetAmount, selectSetRisk,
 } from './portfolioStore'
 import { usePortfolioAllocations } from './usePortfolioAllocations'
+import { createMockOrders } from './mockOrders'
+import { OrderActions } from './OrderActions'
 import './App.css'
 
 const profiles = [
@@ -15,7 +17,8 @@ const profiles = [
 const format = new Intl.NumberFormat('fa-IR').format
 const colors = ['#08766d', '#6773de', '#e68b36']
 
-function App() {
+function App({ orders }: { orders?: ReturnType<typeof createMockOrders> }) {
+  const [api] = useState(() => orders ?? createMockOrders())
   const [store] = useState(createPortfolioStore)
   const amount = useStore(store, selectAmount)
   const risk = useStore(store, selectRisk)
@@ -92,6 +95,9 @@ function App() {
             ))}
           </ul>
         </section>
+        {review && parsed.success && (
+          <OrderActions orders={api} payload={{ totalRials: tomanToRials(parsed.data), risk }} />
+        )}
         {review ? (
           <button key="edit" type="button" onClick={() => setReview(false)}>ویرایش سبد</button>
         ) : (

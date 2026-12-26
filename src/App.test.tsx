@@ -1,7 +1,8 @@
-import { QueryClient } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { createMockOrders } from './mockOrders'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { z } from 'zod'
 import { createStore } from 'zustand/vanilla'
 import App from './App'
@@ -68,4 +69,114 @@ test('Zod validates a value stored with Zustand', () => {
 
   expect(store.getState().count).toBe(1)
   expect(count.safeParse(-1).success).toBe(false)
+})
+
+function reviewOrder() {
+  vi.useFakeTimers()
+  onTestFinished(() => { vi.useRealTimers() })
+  const api = createMockOrders()
+  const submit = vi.spyOn(api, 'submitOrder')
+  const poll = vi.spyOn(api, 'getOrder')
+  render(<QueryClientProvider client={new QueryClient()}><App orders={api} /></QueryClientProvider>)
+  enterReview()
+  return { submit, poll }
+}
+
+function enterReview(amount = '5000000') {
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: amount } })
+  fireEvent.click(screen.getByText('ادامه و بررسی سبد'))
+}
+
+function confirmOrder() {
+  fireEvent.click(screen.getByText('تأیید و ثبت سفارش'))
+}
+
+async function advance(ms: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+}
+
+test.each([
+  ['Success', 'سفارش با موفقیت ثبت شد.'],
+  ['Failed', 'ثبت سفارش ناموفق بود.'],
+] as const)('locks synchronously and polls until %s', async (status, message) => {
+  const { submit, poll } = reviewOrder()
+  // Re-enter before the first handler returns and React commits the disabled state.
+  const original = createMockOrders().submitOrder
+  submit.mockImplementationOnce((payload, options) => {
+    confirmOrder()
+    return original(payload, options)
+  })
+  poll.mockResolvedValueOnce({ id: '1', status: 'Pending' }).mockResolvedValue({ id: '1', status })
+  confirmOrder()
+  expect(submit).toHaveBeenCalledTimes(1)
+  expect(submit.mock.calls[0][0]).toEqual({ totalRials: 50000000n, risk: 'balanced' })
+  await advance(1500)
+  await advance(1499)
+  expect(poll).not.toHaveBeenCalled()
+  await advance(1)
+  expect(poll).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('تأیید و ثبت سفارش')).toBeNull()
+  await advance(1501)
+  expect(screen.getByRole('status')).toHaveTextContent(message)
+  await advance(6000)
+  expect(poll).toHaveBeenCalledTimes(2)
+})
+
+function key(options: { headers: HeadersInit }) {
+  return new Headers(options.headers).get('Idempotency-Key')
+}
+
+test('retries submission with the same key and retries a status error without submitting', async () => {
+  const { submit, poll } = reviewOrder()
+  submit.mockRejectedValueOnce(new Error('offline'))
+  poll.mockRejectedValueOnce(new Error('offline'))
+  confirmOrder()
+  await advance(0)
+  fireEvent.click(screen.getByText('تلاش دوباره'))
+  expect(key(submit.mock.calls[0][1])).toBeTruthy()
+  expect(key(submit.mock.calls[1][1])).toBe(key(submit.mock.calls[0][1]))
+  await advance(1500)
+  await advance(1501)
+  fireEvent.click(screen.getByText('بررسی دوباره وضعیت'))
+  await advance(1501)
+  expect(screen.getByRole('status')).toHaveTextContent('سفارش با موفقیت ثبت شد.')
+  expect(submit).toHaveBeenCalledTimes(2)
+})
+
+test('editing aborts submission and a late rejection cannot unlock the next order', async () => {
+  const { submit } = reviewOrder()
+  let reject!: (error: Error) => void
+  submit.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+  confirmOrder()
+  fireEvent.click(screen.getByText('ویرایش سبد'))
+  expect(submit.mock.calls[0][1].signal?.aborted).toBe(true)
+  enterReview()
+  confirmOrder()
+  expect(key(submit.mock.calls[1][1])).not.toBe(key(submit.mock.calls[0][1]))
+  await act(async () => reject(new Error('late')))
+  expect(screen.getByText('در حال ارسال سفارش…')).toBeDisabled()
+  await advance(1500)
+  expect(screen.getByRole('status')).toHaveTextContent('در حال بررسی')
+})
+
+test('editing aborts polling and a late result cannot replace the next order', async () => {
+  const { poll } = reviewOrder()
+  let finish!: () => void
+  poll.mockImplementationOnce(id => new Promise(resolve => {
+    finish = () => resolve({ id, status: 'Failed' })
+  }))
+  confirmOrder()
+  await advance(1500)
+  await advance(1500)
+  fireEvent.click(screen.getByText('ویرایش سبد'))
+  expect(poll.mock.calls[0][1]?.aborted).toBe(true)
+  enterReview('6000000')
+  confirmOrder()
+  await advance(1500)
+  await advance(3001)
+  expect(screen.getByRole('status')).toHaveTextContent('سفارش با موفقیت ثبت شد.')
+  finish()
+  await advance(4500)
+  expect(poll.mock.calls.map(([id]) => id)).toEqual(['1', '2'])
+  expect(screen.getByRole('status')).toHaveTextContent('سفارش با موفقیت ثبت شد.')
 })
