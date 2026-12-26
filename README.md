@@ -1,16 +1,48 @@
-# React + Vite
+# Hambank Mini-Flow
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+تخصیص و ثبت سفارش سبد سرمایه‌گذاری
 
-Currently, two official plugins are available:
+Hambank Mini-Flow is a Persian-language investment demo for people who want to see how their risk preference splits an investment across three funds before placing a simulated order.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Project status.** The initial commit (`f5aadb8`) runs the React and Vite starter. The investment flow below describes the acceptance criteria. All order data should stay in the browser.
 
-## React Compiler
+## Run locally
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Use Node.js 22.12 or later and npm. From the directory containing [package.json](package.json), run
 
-## Expanding the ESLint configuration
+```sh
+npm ci
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Open the **Local** URL that Vite prints. On the initial revision, select **Count is 0** and check that it changes to **Count is 1**. This confirms React is responding to input.
+
+Run `npm run lint` to check the source. Run `npm run build` to generate `dist/`, then `npm run preview` to serve that build locally.
+
+## Investment flow acceptance criteria
+
+### 1. Enter an amount and choose a risk level
+
+The React and TypeScript interface should use Tailwind CSS for a mobile-first, right-to-left layout that fits a 390 px screen.
+
+1. Enter **۴٬۹۹۹٬۹۹۹ تومان**. Zod should report the minimum amount immediately.
+2. Enter **۵٬۰۰۰٬۰۰۰ تومان**. The error should clear and **۵۰٬۰۰۰٬۰۰۰ ریال** should appear below the input. One toman equals ten rials.
+3. Choose **محافظه‌کار** (conservative), **متعادل** (balanced), or **جسور** (bold). Each fund should show its percentage and amount in rials.
+
+Zustand should store the amount and risk level. Changing either should recalculate all three allocations. For example, entering **۵٬۰۰۰٬۰۰۱ تومان** must produce three whole-rial amounts totaling exactly **۵۰٬۰۰۰٬۰۱۰ ریال**, even when a percentage yields a fraction of a rial.
+
+### 2. Confirm and track the order
+
+- Include an `Idempotency-Key` header when submitting to the client-side mock API. A repeated key must refer to the same order.
+- Block further submissions while the order is pending, including rapid double clicks.
+- Use TanStack Query to poll the mock API until it returns `Success` or `Failed`. Simulate a 1.5-second delay.
+- If the user goes back or changes the amount or risk level, abort the active request with `AbortController` and stop polling. Ignore any late response from the previous order.
+
+## Test overlapping requests
+
+The initial revision has no test script. Cover at least one of these cases with Vitest and React Testing Library.
+
+| Scenario | Expected result |
+| --- | --- |
+| Activate confirmation twice before the first request resolves. | The mock API receives one submission. |
+| Start order A, go back during polling, change the amount, and submit order B. Resolve A after B. | Polling for A stops and the screen keeps showing B’s status. |
